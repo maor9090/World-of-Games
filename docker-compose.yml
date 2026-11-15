@@ -1,0 +1,6 @@
+services:
+  scores:
+    build: .
+    image: sunandmoon90/world-of-games:0.6
+    ports:
+      - "8777:5000"

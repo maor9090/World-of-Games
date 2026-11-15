@@ -1,6 +1,8 @@
 import GuessGame
 import MemoryGame
 import CurrencyRouletteGame
+from Score import add_score
+from Utils import BAD_RETURN_CODE
 
 GAMES = {1: MemoryGame, 2: GuessGame, 3: CurrencyRouletteGame}
 
@@ -40,6 +42,8 @@ def load_game():
 
     if result is True:
         print("You won!")
+        if add_score(difficulty) == BAD_RETURN_CODE:
+            print("Your win could not be added to the score.")
     elif result is False:
         print("You lost.")
     else:

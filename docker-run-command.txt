@@ -1,0 +1,11 @@
+World of Games - score service
+
+The service runs on port 5000 inside the container and is published on
+http://localhost:8777. It reads its score from /Scores.txt, which is baked
+into the image for now (Part 2 only).
+
+Build the image:
+docker build -t sunandmoon90/world-of-games:0.6 .
+
+Run the container directly (no Compose):
+docker run --rm --name wog-scores -p 8777:5000 sunandmoon90/world-of-games:0.6

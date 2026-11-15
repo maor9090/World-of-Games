@@ -1,6 +1,7 @@
-import os
 import random
 import time
+
+from Utils import Screen_cleaner
 
 MIN_VALUE = 1
 MAX_VALUE = 101
@@ -10,16 +11,11 @@ def generate_sequence(difficulty):
     return [random.randint(MIN_VALUE, MAX_VALUE) for _ in range(difficulty)]
 
 
-# will move to Utils.py in part 2
-def clear_screen():
-    os.system("cls" if os.name == "nt" else "clear")
-
-
 def display_sequence(sequence):
     print("Memorize this sequence:")
     print(" ".join(str(n) for n in sequence), flush=True)
     time.sleep(0.7)
-    clear_screen()
+    Screen_cleaner()
 
 
 def get_list_from_user(difficulty):
