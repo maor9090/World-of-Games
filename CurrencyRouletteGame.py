@@ -1,7 +1,10 @@
+import os
 import random
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 import requests
+
+from Utils import test_mode
 
 # free keyless API, asks for attribution: exchangerate-api.com
 API_URL = "https://open.er-api.com/v6/latest/USD"
@@ -18,10 +21,18 @@ def to_money(value):
 
 
 def generate_amount():
+    if test_mode() and os.environ.get("WOG_TEST_USD"):
+        return int(os.environ["WOG_TEST_USD"])
     return random.randint(1, 100)
 
 
 def get_exchange_rate():
+    if test_mode() and os.environ.get("WOG_TEST_RATE"):
+        rate = Decimal(os.environ["WOG_TEST_RATE"])
+        if not rate.is_finite() or rate <= 0:
+            raise RateError("the test exchange rate is not a positive number")
+        return rate
+
     try:
         response = requests.get(API_URL, timeout=TIMEOUT)
         response.raise_for_status()
@@ -36,7 +47,7 @@ def get_exchange_rate():
         raise RateError("ILS rate missing from the response")
 
     try:
-        rate = Decimal(str(rates["ILS"]))  # str first, avoids float noise
+        rate = Decimal(str(rates["ILS"]))
     except InvalidOperation as e:
         raise RateError("ILS rate is not a number") from e
     if not rate.is_finite() or rate <= 0:
@@ -53,17 +64,24 @@ def get_money_interval(difficulty, total):
     return total - margin, total + margin
 
 
+def parse_guess(raw):
+    text = (raw or "").strip()
+    try:
+        guess = Decimal(text)
+        if not guess.is_finite() or guess < 0:
+            raise InvalidOperation
+        return to_money(guess), None
+    except InvalidOperation:
+        return None, "Please enter a non-negative number, e.g. 36 or 35.50."
+
+
 def get_guess_from_user(amount_usd):
     while True:
-        raw = input(f"How much is {amount_usd} USD worth in ILS? ").strip()
-        try:
-            guess = Decimal(raw)
-            # Decimal also accepts nan and inf
-            if not guess.is_finite() or guess < 0:
-                raise InvalidOperation
-            return to_money(guess)
-        except InvalidOperation:
-            print("Please enter a non-negative number, e.g. 36 or 35.50.")
+        guess, error = parse_guess(input(f"How much is {amount_usd} USD worth in ILS? "))
+        if error:
+            print(error)
+            continue
+        return guess
 
 
 def is_within_interval(guess, lower, upper):
@@ -76,7 +94,7 @@ def play(difficulty):
         rate = get_exchange_rate()
     except RateError as e:
         print(f"Round cancelled: {e}.")
-        return False
+        return None
 
     total = calculate_ils(amount_usd, rate)
     lower, upper = get_money_interval(difficulty, total)

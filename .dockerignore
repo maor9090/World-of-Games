@@ -1,8 +1,9 @@
-.git
-.gitignore
 .venv
-venv
+.git
+.idea
 __pycache__
 *.pyc
+.env
 Scores.txt
-Scores.txt.tmp
+helm
+README.md

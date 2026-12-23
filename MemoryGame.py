@@ -1,13 +1,19 @@
+import os
 import random
 import time
 
-from Utils import Screen_cleaner
+from Utils import Screen_cleaner, test_mode
 
 MIN_VALUE = 1
 MAX_VALUE = 101
 
 
 def generate_sequence(difficulty):
+    if test_mode() and os.environ.get("WOG_TEST_MEMORY"):
+        values = [int(part) for part in os.environ["WOG_TEST_MEMORY"].split(",")]
+        if len(values) < difficulty:
+            raise ValueError("WOG_TEST_MEMORY must contain at least difficulty numbers")
+        return values[:difficulty]
     return [random.randint(MIN_VALUE, MAX_VALUE) for _ in range(difficulty)]
 
 
@@ -18,19 +24,26 @@ def display_sequence(sequence):
     Screen_cleaner()
 
 
+def parse_sequence(raw, difficulty):
+    parts = (raw or "").split()
+    if len(parts) != difficulty:
+        return None, f"Please enter exactly {difficulty} number(s)."
+    if not all(part.isascii() and part.isdigit() for part in parts):
+        return None, "Whole numbers only, separated by spaces."
+    numbers = [int(part) for part in parts]
+    if not all(MIN_VALUE <= number <= MAX_VALUE for number in numbers):
+        return None, f"Each number must be between {MIN_VALUE} and {MAX_VALUE}."
+    return numbers, None
+
+
 def get_list_from_user(difficulty):
     while True:
-        raw = input(f"Enter the {difficulty} number(s) you saw, separated by spaces: ")
-        parts = raw.split()
-        if len(parts) != difficulty:
-            print(f"Please enter exactly {difficulty} number(s).")
-            continue
-        if not all(p.isascii() and p.isdigit() for p in parts):
-            print("Whole numbers only, separated by spaces.")
-            continue
-        numbers = [int(p) for p in parts]
-        if not all(MIN_VALUE <= n <= MAX_VALUE for n in numbers):
-            print(f"Each number must be between {MIN_VALUE} and {MAX_VALUE}.")
+        numbers, error = parse_sequence(
+            input(f"Enter the {difficulty} number(s) you saw, separated by spaces: "),
+            difficulty,
+        )
+        if error:
+            print(error)
             continue
         return numbers
 

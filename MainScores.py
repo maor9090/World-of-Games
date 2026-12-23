@@ -4,6 +4,7 @@ from html import escape
 from flask import Flask
 
 from Score import ScoreError, read_score
+from db import DatabaseError, connect
 
 app = Flask(__name__)
 
@@ -17,10 +18,27 @@ def error_page(message):
 </html>"""
 
 
+@app.route("/health")
+def health():
+    connection = None
+    try:
+        connection = connect()
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT score FROM users_scores WHERE id = 1")
+            if cursor.fetchone() is None:
+                raise DatabaseError("the score row was not found")
+        return {"status": "ok"}, 200
+    except DatabaseError as e:
+        return {"status": "error", "message": str(e)}, 503
+    finally:
+        if connection is not None:
+            connection.close()
+
+
 @app.route("/")
 def home():
     try:
-        score = read_score(missing_ok=False)
+        score = read_score()
     except ScoreError as e:
         return error_page(str(e)), 500
     return f"""<html>

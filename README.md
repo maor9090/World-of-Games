@@ -1,78 +1,126 @@
 # World of Games
 
-Console games in Python, plus a small Flask service that shows the saved score.
-Parts 1 and 2 of the DevOps project.
+Browser games with a shared score stored in MySQL. This is Part 3 of the DevOps project.
 
 ## Components
 
-| File | What it does |
+| Component | Responsibility |
 |---|---|
-| MainGame.py | Entry point. Asks for a name, prints the welcome message, starts the menu |
-| Live.py | Welcome message, menu, input validation. Calls add_score after a win |
-| GuessGame.py, MemoryGame.py, CurrencyRouletteGame.py | One game each. play(difficulty) returns True for a win, False for a loss |
-| Score.py | Reads and writes the score file. A win gives (difficulty * 3) + 5 points |
-| Utils.py | Shared constants (score file name and path, BAD_RETURN_CODE) and Screen_cleaner |
-| MainScores.py | Flask service. GET / shows the score in `<span id="score">` |
-| Dockerfile, docker-compose.yml | Package and run the score service |
-| tests/e2e.py | Selenium test for the score page |
+| `games` | Flask site on port 8080. Introduction, game selection, and one page per game |
+| `scores` | Flask score service on port 5000, published on host port 8777 |
+| `mysql` | MySQL 8. Schema `games`, tables `users_scores` and `rounds` |
+| `migrate` | Waits for MySQL, applies Alembic migrations, inserts the shared score row if it is missing |
+| GuessGame.py, MemoryGame.py, CurrencyRouletteGame.py | Game rules. They do not read or write the score |
+| Score.py | Reads the score and adds `(difficulty * 3) + 5` with one atomic increment |
+| rounds.py | Stores each round in MySQL so a replaced games container can still finish it once |
 
-## Requirements
+MySQL is the source of truth. The application does not fall back to `Scores.txt`.
 
-- Python 3
-- Packages in requirements.txt: requests (Currency Roulette), flask (score service), selenium (browser test)
-- Google Chrome for the browser test
-- Docker for the container
+## Settings
 
-Install: `pip install -r requirements.txt`
+Copy `.env.example` to `.env` and set the database passwords.
 
-## Score file
+| Variable | Meaning |
+|---|---|
+| MYSQL_HOST | Database host. Compose and Helm use the MySQL service name, not localhost |
+| MYSQL_PORT | Database port, default 3306 |
+| MYSQL_DATABASE | Schema name, `games` |
+| MYSQL_USER / MYSQL_PASSWORD | Application database account |
+| MYSQL_ROOT_PASSWORD | MySQL root password, used by the database health check |
+| SCORE_URL | Score page linked from the result screen |
+| WOG_TEST_MODE | Set to `1` only in the isolated test environment |
 
-- The console game and the score service use the same file: `Scores.txt` in the project folder.
-  The path is built in Utils.py, so the working directory does not matter.
-- Inside the container the file is `/Scores.txt`. The image includes one with the value 100.
-- For the browser test, `tests/test_scores.txt` (value 250) is mounted over `/Scores.txt`,
-  so the test never touches the real score.
-- `Scores.txt` is not committed (see .gitignore).
+## Database initialization
 
-## Configuration
+Order:
 
-| Variable | Default | Meaning |
-|---|---|---|
-| SCORES_FILE_PATH | Scores.txt next to the code | Score file location |
-| SCORES_HOST | 127.0.0.1 | Address the service listens on (0.0.0.0 in the container) |
-| SCORES_PORT | 5000 | Port the service listens on |
+1. MySQL becomes ready. On a fresh volume, `MYSQL_DATABASE=games` creates the empty schema.
+2. `migrate.py` waits for a connection.
+3. Alembic `upgrade head` creates `users_scores` and `rounds`. Running it again does not recreate tables or reset the score.
+4. The shared row `users_scores.id = 1` is inserted with score 0 only when it is missing.
+5. The games and score services start.
 
-## Run
+Test data is not part of the migration. The test Compose file seeds score 250 after migration.
 
-Console game:
+## Local startup
 
-    python3 MainGame.py
+```bash
+docker compose up -d --build
+```
 
-Score service on your machine, at http://127.0.0.1:5000:
+- Games: http://localhost:8080
+- Score: http://localhost:8777
 
-    python3 MainScores.py
+The score is in the element `<span id="score">`.
 
-Score service in a container. The service listens on port 5000 inside the container
-and is published on http://localhost:8777:
+Stop the environment:
 
-    docker compose up -d
-    docker compose down
+```bash
+docker compose down
+```
 
-The image is `sunandmoon90/world-of-games:0.6` on Docker Hub.
-The direct `docker run` command is in docker-run-command.txt.
+`docker compose down` keeps the MySQL volume. `docker compose down -v` deletes it and resets the score.
 
-## Browser test
+## Tests
 
-Start the container with the test score file mounted:
+The isolated test stack uses its own volume and fixed game values:
 
-    docker run --rm --name wog-scores-test -p 8777:5000 \
-      --mount type=bind,source="$PWD/tests/test_scores.txt",target=/Scores.txt,readonly \
-      sunandmoon90/world-of-games:0.6
+```bash
+docker compose -f docker-compose.test.yml up -d --build --wait
+docker compose -f docker-compose.test.yml --profile test run --rm tester
+docker compose -f docker-compose.test.yml --profile test down -v
+```
 
-Then run the test in another terminal:
+`tests/e2e.py` checks the score page. `tests/browser_games.py` plays all three games, checks invalid input, and confirms that a refresh does not add points again.
 
-    python3 tests/e2e.py
+## Jenkins
 
-An optional URL can be passed as the first argument. The test passes (exit code 0)
-if the score element holds a whole number from 1 to 1000. Otherwise it prints FAIL
-and exits with -1 (shown as 255 on some systems).
+`Jenkinsfile` stages:
+
+1. **Build** builds the scores, games, and test images tagged with the build number.
+2. **Run** starts the isolated Compose project, applies migrations, and waits until the services are healthy. The score service is published on host port 8777.
+3. **Test** runs the browser tests inside the Compose network, so the test container reaches `scores` and `games` by service name.
+4. **Finalize** always runs `docker compose down -v`. Images are pushed to Docker Hub only when the build and tests succeed.
+
+Store the Docker Hub username and token in the Jenkins credential `dockerhub`.
+
+A failed test fails the pipeline, skips the push, and still removes the test containers and volume.
+
+## Helm
+
+This chart runs MySQL inside the cluster with a PersistentVolumeClaim. Connection passwords come from a Secret. Image names, tags, ports, and database settings are in `values.yaml`.
+
+A Helm hook Job applies migrations before the application Pods serve traffic. Application replicas do not run migrations themselves.
+
+```bash
+helm upgrade --install wog ./helm/world-of-games \
+  --set mysql.password=change-me \
+  --set mysql.rootPassword=change-me-root
+```
+
+Then forward the services:
+
+```bash
+kubectl port-forward svc/wog-games 8080:8080
+kubectl port-forward svc/wog-scores 8777:5000
+```
+
+## Diagnose a failed service
+
+```bash
+docker compose ps
+docker compose logs migrate
+docker compose logs scores
+docker compose logs games
+docker compose logs mysql
+```
+
+If MySQL is unavailable, the score page shows an error and a win is not saved. The services do not switch to another score store.
+
+## Game rules kept from earlier parts
+
+- Difficulty is a whole number from 1 to 5.
+- Guess Game uses a secret whole number from 1 through the difficulty.
+- Memory Game shows `difficulty` numbers from 1 to 101 for 0.7 seconds, then removes the sequence before the answer form.
+- Currency Roulette uses a real USD to ILS rate, a 5 second timeout, and the interval `t ± (5 - difficulty)`.
+- A win adds `(difficulty * 3) + 5` points once. A loss, a cancelled currency round, or a repeated result does not add points.

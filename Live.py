@@ -15,7 +15,6 @@ def welcome(name):
 def get_int_in_range(prompt, low, high):
     while True:
         raw = input(prompt).strip()
-        # isdigit alone accepts non-ascii digits
         if not (raw.isascii() and raw.isdigit()):
             print(f"Please enter a whole number from {low} to {high}.")
             continue
@@ -36,7 +35,6 @@ def load_game():
     try:
         result = GAMES[choice].play(difficulty)
     except Exception as e:
-        # an error inside a game must never count as a win
         print(f"Round cancelled because of an error: {e}")
         return None
 
