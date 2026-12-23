@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Memory Game{% endblock %}
+{% block body %}
+  <h1>Memory Game</h1>
+  <p>Memorize this sequence:</p>
+  <p id="sequence" class="sequence">{{ sequence }}</p>
+  <script>
+    setTimeout(function () {
+      window.location.replace({{ url_for('memory_answer', round=round_id) | tojson }});
+    }, 700);
+  </script>
+{% endblock %}

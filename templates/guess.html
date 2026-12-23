@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Guess Game{% endblock %}
+{% block body %}
+  <h1>Guess Game</h1>
+  <p>Guess the secret number from 1 to {{ difficulty }}.</p>
+  {% if error %}<p class="error" id="error">{{ error }}</p>{% endif %}
+  <form method="post" action="{{ url_for('guess') }}">
+    <input type="hidden" name="round" value="{{ round_id }}">
+    <label for="guess">Your guess</label>
+    <input id="guess" name="guess" required>
+    <button type="submit" id="submit-guess">Submit</button>
+  </form>
+{% endblock %}

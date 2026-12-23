@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Result{% endblock %}
+{% block body %}
+  <h1 id="result">{% if won %}You won!{% else %}You lost.{% endif %}</h1>
+  <p>{{ game_name }}</p>
+  {% if won %}
+    <p id="points">{{ points }} points were added to the score.</p>
+  {% else %}
+    <p id="points">No points were added.</p>
+  {% endif %}
+  <p><a class="button" id="again" href="{{ url_for('gamepicker') }}">Play again</a></p>
+  <p><a id="score-link" href="{{ score_url }}">View the score</a></p>
+{% endblock %}

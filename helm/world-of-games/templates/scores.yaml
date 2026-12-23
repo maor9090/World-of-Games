@@ -1,0 +1,75 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-scores
+  labels:
+    {{- include "wog.labels" . | nindent 4 }}
+    app.kubernetes.io/component: scores
+spec:
+  replicas: {{ .Values.scores.replicaCount }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: scores
+  template:
+    metadata:
+      labels:
+        {{- include "wog.labels" . | nindent 8 }}
+        app.kubernetes.io/component: scores
+    spec:
+      containers:
+        - name: scores
+          image: "{{ .Values.scores.image.repository }}:{{ .Values.scores.image.tag }}"
+          imagePullPolicy: {{ .Values.scores.image.pullPolicy }}
+          ports:
+            - containerPort: {{ .Values.scores.containerPort }}
+          env:
+            - name: MYSQL_HOST
+              value: {{ include "wog.mysqlHost" . | quote }}
+            - name: MYSQL_PORT
+              value: {{ .Values.mysql.port | quote }}
+            - name: MYSQL_DATABASE
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Release.Name }}-db
+                  key: MYSQL_DATABASE
+            - name: MYSQL_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Release.Name }}-db
+                  key: MYSQL_USER
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Release.Name }}-db
+                  key: MYSQL_PASSWORD
+            - name: SCORES_HOST
+              value: "0.0.0.0"
+            - name: SCORES_PORT
+              value: {{ .Values.scores.containerPort | quote }}
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: {{ .Values.scores.containerPort }}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: {{ .Values.scores.containerPort }}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-scores
+  labels:
+    {{- include "wog.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.scores.service.type }}
+  selector:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: scores
+  ports:
+    - port: {{ .Values.scores.service.port }}
+      targetPort: {{ .Values.scores.containerPort }}

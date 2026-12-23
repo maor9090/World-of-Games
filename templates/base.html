@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{% block title %}World of Games{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main>
+    <p class="brand"><a href="{{ url_for('index') }}">World of Games</a></p>
+    {% block body %}{% endblock %}
+  </main>
+</body>
+</html>

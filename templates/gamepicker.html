@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Choose a game{% endblock %}
+{% block body %}
+  <h1>Please choose a game to play</h1>
+  {% if error %}<p class="error" id="error">{{ error }}</p>{% endif %}
+  <form method="post" action="{{ url_for('gamepicker') }}">
+    <label><input type="radio" name="game" value="memory" required> Memory Game — remember a sequence of numbers shown for 0.7 seconds</label>
+    <label><input type="radio" name="game" value="guess"> Guess Game — guess the computer's secret number</label>
+    <label><input type="radio" name="game" value="currency"> Currency Roulette — estimate the ILS value of a random USD amount</label>
+    <label for="difficulty">Please choose game difficulty from 1 to 5</label>
+    <input id="difficulty" name="difficulty" inputmode="numeric" required>
+    <button type="submit" id="play">Start game</button>
+  </form>
+{% endblock %}

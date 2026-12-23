@@ -1,0 +1,77 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-games
+  labels:
+    {{- include "wog.labels" . | nindent 4 }}
+    app.kubernetes.io/component: games
+spec:
+  replicas: {{ .Values.games.replicaCount }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: games
+  template:
+    metadata:
+      labels:
+        {{- include "wog.labels" . | nindent 8 }}
+        app.kubernetes.io/component: games
+    spec:
+      containers:
+        - name: games
+          image: "{{ .Values.games.image.repository }}:{{ .Values.games.image.tag }}"
+          imagePullPolicy: {{ .Values.games.image.pullPolicy }}
+          ports:
+            - containerPort: {{ .Values.games.containerPort }}
+          env:
+            - name: MYSQL_HOST
+              value: {{ include "wog.mysqlHost" . | quote }}
+            - name: MYSQL_PORT
+              value: {{ .Values.mysql.port | quote }}
+            - name: MYSQL_DATABASE
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Release.Name }}-db
+                  key: MYSQL_DATABASE
+            - name: MYSQL_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Release.Name }}-db
+                  key: MYSQL_USER
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Release.Name }}-db
+                  key: MYSQL_PASSWORD
+            - name: GAMES_HOST
+              value: "0.0.0.0"
+            - name: GAMES_PORT
+              value: {{ .Values.games.containerPort | quote }}
+            - name: SCORE_URL
+              value: {{ default (printf "http://%s-scores:%v" .Release.Name .Values.scores.service.port) .Values.scoreUrl | quote }}
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: {{ .Values.games.containerPort }}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: {{ .Values.games.containerPort }}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-games
+  labels:
+    {{- include "wog.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.games.service.type }}
+  selector:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: games
+  ports:
+    - port: {{ .Values.games.service.port }}
+      targetPort: {{ .Values.games.containerPort }}

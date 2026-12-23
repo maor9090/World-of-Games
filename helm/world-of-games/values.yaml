@@ -1,0 +1,33 @@
+games:
+  replicaCount: 1
+  image:
+    repository: sunandmoon90/world-of-games-games
+    tag: local
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 8080
+  containerPort: 8080
+
+scores:
+  replicaCount: 1
+  image:
+    repository: sunandmoon90/world-of-games-scores
+    tag: local
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 5000
+  containerPort: 5000
+
+mysql:
+  enabled: true
+  image: mysql:8.4
+  storage: 1Gi
+  database: games
+  user: wog
+  password: change-me
+  rootPassword: change-me-root
+  port: 3306
+
+scoreUrl: ""

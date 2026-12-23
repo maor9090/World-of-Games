@@ -1,0 +1,33 @@
+body {
+  margin: 0;
+  font-family: Georgia, serif;
+  background: #f4f1ea;
+  color: #1d1a16;
+}
+main {
+  max-width: 42rem;
+  margin: 3rem auto;
+  padding: 0 1.25rem 3rem;
+}
+.brand a, a { color: #7a3e12; }
+h1 { font-size: 2rem; }
+label { display: block; margin: 0.8rem 0; }
+input[type="text"], input:not([type]), input[name="difficulty"], input[name="guess"], input[name="answer"] {
+  display: block;
+  width: 100%;
+  margin-top: 0.35rem;
+  padding: 0.5rem;
+  font: inherit;
+}
+button, .button {
+  display: inline-block;
+  margin-top: 1rem;
+  padding: 0.55rem 0.9rem;
+  background: #7a3e12;
+  color: white;
+  text-decoration: none;
+  border: 0;
+  font: inherit;
+}
+.error { color: #9b1c1c; }
+.sequence { font-size: 2rem; letter-spacing: 0.2rem; }
